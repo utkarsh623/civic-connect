@@ -40,6 +40,6 @@ Every external template, asset, dataset, or code snippet reused in CivicConnect 
 | `redis:7.4.8-alpine`      | RSALv2 / SSPLv1            | Local Redis for queues/rate limits/pub-sub                   |
 | `rustfs/rustfs:1.0.7`     | Apache-2.0                 | Local S3-compatible object store (replaces archived MinIO)   |
 | `axllent/mailpit:v1.35.1` | MIT                        | Local SMTP test sink                                         |
-| `caddy:2.9.1-alpine`      | Apache-2.0                 | Static web server & reverse proxy                            |
+| `caddy:2.11.9-alpine`     | Apache-2.0                 | Static web server & reverse proxy                            |
 | `prom/prometheus:v2.55.0` | Apache-2.0                 | Metrics scraper                                              |
 | `grafana/grafana:11.0.0`  | AGPL-3.0 (standalone tool) | Local metrics dashboard container (not linked into app code) |

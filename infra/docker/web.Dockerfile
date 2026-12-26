@@ -28,6 +28,7 @@ RUN npm run build --workspace=@civicconnect/shared && npm run build --workspace=
 FROM caddy:2.11.9-alpine AS runner
 COPY infra/caddy/Caddyfile.static /etc/caddy/Caddyfile
 COPY --from=builder /app/apps/web/dist /srv/web
+RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
 EXPOSE 8080
 
