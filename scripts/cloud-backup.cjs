@@ -11,7 +11,8 @@ const {
   ListObjectsV2Command,
   HeadObjectCommand,
 } = require('@aws-sdk/client-s3');
-const { source, dump, decrypt, expired } = require('./atlas-backup.cjs');
+const atlas = require('./atlas-backup.cjs');
+const { dump, decrypt, expired } = atlas;
 
 const prefix = 'backups/civicconnect/mongo-v1/';
 const job = 'civicconnect-mongo-v1';
@@ -34,7 +35,7 @@ function configure(env) {
   assert(env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY);
   const key = Buffer.from(env.CLOUD_BACKUP_KEY, 'base64');
   assert(key.length === 32 && key.toString('base64') === env.CLOUD_BACKUP_KEY);
-  const db = source(env.MONGO_URI);
+  const db = atlas.source(env.MONGO_URI);
   const client = new S3Client({
     region: 'auto',
     endpoint: env.S3_ENDPOINT,

@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { randomBytes } = require('node:crypto');
+const atlas = require('./atlas-backup.cjs');
 const { isPilot, configure, runDaily, schedule, prefix } = require('./cloud-backup.cjs');
 const { isolated, verify } = require('./atlas-restore.cjs');
 
@@ -20,19 +21,32 @@ test('backup runs only on the intended Render hostname and main branch', () => {
   assert.equal(isPilot({ RENDER_SERVICE_NAME: 'civicconnect-demo' }), false);
 });
 
-test('opt-in configuration rejects non-R2 storage and invalid keys', () => {
+test('opt-in configuration rejects non-R2 storage and invalid keys', (t) => {
   assert.throws(() => configure({}));
   const env = {
     S3_BUCKET: 'civicconnect-media',
     S3_ENDPOINT: 'https://' + 'a'.repeat(32) + '.r2.cloudflarestorage.com',
     S3_ACCESS_KEY_ID: 'fake',
     S3_SECRET_ACCESS_KEY: 'fake',
-    MONGO_URI: 'mongodb+srv://dummy:dummy@civicconnect.qq2e90g.mongodb.net/test',
+    MONGO_URI: 'mongodb://127.0.0.1/fixture',
     CLOUD_BACKUP_KEY: randomBytes(32).toString('base64'),
   };
+  // The real Atlas parser must reject the loopback fixture. Stub only the
+  // database parser so storage validation cannot pass for the wrong reason.
+  assert.throws(() => configure(env), /check failed/);
+  const fixture = { uri: env.MONGO_URI };
+  const parser = t.mock.method(atlas, 'source', () => fixture);
   assert.throws(() => configure({ ...env, CLOUD_BACKUP_KEY: 'short' }));
   assert.throws(() => configure({ ...env, S3_PUBLIC_BASE_URL: 'https://example.invalid' }));
-  configure(env).client.destroy();
+  assert.throws(() => configure({ ...env, S3_ENDPOINT: 'https://example.invalid' }));
+  assert.equal(parser.mock.callCount(), 0);
+  const config = configure(env);
+  try {
+    assert.deepEqual(parser.mock.calls[0].arguments, [env.MONGO_URI]);
+    assert.equal(config.db, fixture);
+  } finally {
+    config.client.destroy();
+  }
 });
 test('scheduler retries failures, avoids overlap and repeats next UTC day', async () => {
   let count = 0;
