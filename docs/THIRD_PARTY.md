@@ -35,7 +35,7 @@ Every external template, asset, dataset, or code snippet reused in CivicConnect 
 
 | Image                     | License / Source           | Notes                                                        |
 | ------------------------- | -------------------------- | ------------------------------------------------------------ |
-| `node:24.18.0-alpine`     | MIT / Node.js              | Base runtime and builder                                     |
+| `node:26.15.1-alpine`     | MIT / Node.js              | Docker runtime and builder (Render demo uses Node 24)        |
 | `mongo:8.0`               | SSPL (local dev container) | Local MongoDB database                                       |
 | `redis:7.4.8-alpine`      | RSALv2 / SSPLv1            | Local Redis for queues/rate limits/pub-sub                   |
 | `rustfs/rustfs:1.0.7`     | Apache-2.0                 | Local S3-compatible object store (replaces archived MinIO)   |

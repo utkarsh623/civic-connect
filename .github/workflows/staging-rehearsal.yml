@@ -16,6 +16,34 @@ permissions:
   contents: read
 
 jobs:
+  docker-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build both Alpine images and validate the static server
+        run: |
+          docker build -f infra/docker/api.Dockerfile -t civic-api:qa .
+          docker build -f infra/docker/web.Dockerfile -t civic-web:qa .
+      - name: Exercise the API runtime without network access or credentials
+        run: |
+          docker run --rm -i --network none civic-api:qa node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createApp } from './apps/api/dist/app.js';
+          import { hash, verify } from '@node-rs/argon2';
+          import sharp from 'sharp';
+          import nodemailer from 'nodemailer';
+          assert.equal(typeof createApp, 'function');
+          assert(await verify(await hash('fixture'), 'fixture'));
+          const image = await sharp({ create: { width: 4, height: 4, channels: 3, background: 'teal' } }).webp().toBuffer();
+          assert.equal((await sharp(image).metadata()).format, 'webp');
+          const transport = nodemailer.createTransport({ jsonTransport: true });
+          assert.equal(transport.transporter.name, 'JSONTransport');
+          transport.close();
+          JS
+
   rehearsal:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
