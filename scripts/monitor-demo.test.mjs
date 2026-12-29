@@ -4,6 +4,28 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { checkDemo, monitor } from './monitor-demo.mjs';
 
+test('reports an edge challenge without retrying or exposing its contents', async () => {
+  const alerts = [];
+  await assert.rejects(
+    monitor({
+      probe: () =>
+        checkDemo(
+          async () =>
+            new globalThis.Response('private HTML', {
+              status: 429,
+              headers: { 'cf-mitigated': 'challenge' },
+            }),
+        ),
+      wait: () => assert.fail('Unexpected retry'),
+      notify: (message) => alerts.push(message),
+    }),
+    /Automated demo check blocked/,
+  );
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /readiness — Cloudflare challenge/);
+  assert.doesNotMatch(alerts[0], /private HTML|failed twice/);
+});
+
 function probe({
   redis = 'up',
   status = 403,

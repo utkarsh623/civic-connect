@@ -36,6 +36,10 @@ export async function checkDemo(request = globalThis.fetch) {
     } catch {
       throw new ProbeFailure(stage, signal.aborted ? 'timeout' : 'request failed', retryMs);
     }
+    if (response.headers?.get('cf-mitigated') === 'challenge') {
+      await response.body?.cancel().catch(() => {});
+      throw new ProbeFailure(stage, 'Cloudflare challenge', null);
+    }
     if (response.status !== expected) {
       await response.body?.cancel().catch(() => {});
       const code = Number.isInteger(response.status) ? response.status : 0;
@@ -103,12 +107,17 @@ export async function monitor({
 } = {}) {
   const reasons = [];
   let deferred = false;
+  let challenged = false;
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       return await probe();
     } catch (error) {
       const known = error instanceof ProbeFailure;
       if (known) reasons.push('Attempt ' + attempt + ' ' + error.message + '.');
+      if (known && error.retryMs === null) {
+        challenged = true;
+        break;
+      }
       if (attempt === 1) {
         const retryMs = known ? error.retryMs : 15000;
         // Two 120s attempts plus the pause must fit the workflow's 12-minute limit.
@@ -121,9 +130,11 @@ export async function monitor({
     }
   }
   const message = [
-    deferred
-      ? 'CivicConnect health check rate limited. Retry deferred.'
-      : 'CivicConnect health check failed twice.',
+    challenged
+      ? 'Automated demo check blocked. Verify /ready in a browser.'
+      : deferred
+        ? 'CivicConnect health check rate limited. Retry deferred.'
+        : 'CivicConnect health check failed twice.',
     ...reasons,
     'Review Render health and deployment events.',
   ].join(' ');

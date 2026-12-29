@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import { verifyDeploy } from './check-deploy.mjs';
 
 const settings = { API_URL: 'https://example.invalid', EXPECTED_REVISION: 'a'.repeat(40) };
+test('stops on rate limits and browser challenges before parsing the body', async () => {
+  for (const [status, headers, expected] of [
+    [429, {}, /HTTP 429/],
+    [403, { 'cf-mitigated': 'challenge' }, /Cloudflare challenge/],
+  ]) {
+    const response = new globalThis.Response('private HTML', { status, headers });
+    await assert.rejects(
+      verifyDeploy(
+        settings,
+        async () => response,
+        () => assert.fail('Unexpected retry'),
+      ),
+      expected,
+    );
+    assert.equal(response.bodyUsed, true);
+  }
+});
+
 test('waits for both the intended revision and healthy dependencies', async () => {
   let attempts = 0;
   await verifyDeploy(

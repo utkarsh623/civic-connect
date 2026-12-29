@@ -23,12 +23,29 @@ export async function verifyDeploy({ API_URL, EXPECTED_REVISION }, request = fet
   const deadline = Date.now() + 10 * 60_000;
   let reason = 'no response';
   while (Date.now() < deadline) {
+    let response;
     try {
-      const response = await request(new URL('/ready', origin), {
+      response = await request(new URL('/ready', origin), {
         redirect: 'error',
         cache: 'no-store',
         signal: AbortSignal.timeout(15_000),
       });
+    } catch {
+      reason = 'readiness request failed';
+      console.log(reason);
+      await pause(10_000);
+      continue;
+    }
+    const challenge = response.headers.get('cf-mitigated') === 'challenge';
+    if (challenge || response.status === 429) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error(
+        challenge
+          ? 'Cloudflare challenge blocked readiness verification. Check /ready in a browser.'
+          : 'HTTP 429 rate limit. Defer deployment verification until the cooldown ends.',
+      );
+    }
+    try {
       const ready = await response.json();
       if (
         !response.ok ||
