@@ -35,6 +35,15 @@ Use a disposable fixture and synthetic data. Run the following on both Android C
 3. Add a title, switch apps and return. Check that the draft and photo survived. Remove the photo and check again after reload.
 4. Go offline, queue one synthetic report and close the app. Reopen offline and check the cached page. Reconnect, sign in if needed and sync once. Check for one receipt and an empty queue after reload.
 
+### Connecting a physical phone
+
+1. Start `npm run staging` on the development PC. Keep the terminal open and verify that the synthetic site loads at `http://127.0.0.1:4174` on that PC.
+2. On Android, use a trusted USB cable and authorize debugging only on your own PC. Open `chrome://inspect/#devices` in desktop Chrome. Enable USB discovery and [port forwarding](https://developer.chrome.com/docs/devtools/remote-debugging/local-server/). Forward device port `4174` to `127.0.0.1:4174`. Open `http://127.0.0.1:4174` in Android Chrome. Keep the exact host for origin checks. Disable forwarding and USB debugging after testing.
+3. On iPhone, loopback points to the phone. Use an approved private test connection forwarding the phone's loopback port 4174 to the PC's loopback port 4174, or an isolated HTTPS fixture with its own origin configured. Neither is provisioned by this repo. Do not expose the fixture over public tunnels or change firewall rules. Without a private connection, restrict the demo to viewing public pages and installation checks.
+4. On Android use Chrome's Install app option. In Safari choose Share, Add to Home Screen and Open as Web App where available. Launch from the icon before signing in. For the local fixture only, use the seeded citizen in [the mobile test](../apps/api/src/scripts/stagingMobile.ts). Never enter fixture credentials on Render.
+5. Run the four device checks above. For offline testing, disable both Wi-Fi and mobile data. USB forwarding can still work in airplane mode, so confirm the offline banner before queueing. Wait for **Offline Reports Ready to Sync**, reconnect and tap **Submit next report** once. Record pass, failure or blocked for each step. Do not count a disconnected tunnel as an app failure.
+6. Stop staging with Ctrl+C. Remove only the local test site's storage and test app. Do not clear unrelated browser data.
+
 ## Restore drill
 
 `npm run backup:check` creates a temporary BSON file from synthetic collections, verifies its SHA-256, starts a second empty MongoDB, rebuilds indexes from application models, and compares the restored records and index definitions byte for byte. The temporary archive is removed after the run. The drill checks 17 collections including empty collections and their indexes. It restores synthetic reports, comments, votes and history, then verifies that a restored citizen vote contributes to the Still open count. It does not back up Atlas, Redis or R2. The separate Windows backup job has passed an isolated restore of an encrypted Atlas export. It depends on a signed-in PC with network access and an allowed IP.

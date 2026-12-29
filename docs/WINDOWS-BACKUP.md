@@ -1,6 +1,10 @@
 # Windows Atlas backup
 
-This job is independent of Render and Atlas snapshots. The signed-in Windows user needs Node 24, network access to the existing cluster and a working Atlas connection. Keep the PC online. Windows Task Scheduler runs at 08:00 local time, catches up missed starts when available and retries failures three times at 30-minute intervals. It does not send mail. Check the **Last Run Result** of **CivicConnect Daily Encrypted Backup** and the timestamp in `%LOCALAPPDATA%\CivicConnectBackup\status.txt`. A stale file or nonzero result needs investigation.
+This job is independent of Render and Atlas snapshots. The signed-in Windows user needs Node 24, network access to the existing cluster and a working Atlas connection. Keep the PC online. Windows Task Scheduler checks at 03:30, 08:00, 12:00, 16:00, 20:00 and 23:30 local time, catches up missed starts when available and retries failures three times at 30-minute intervals. It does not send mail. Check the **Last Run Result** of **CivicConnect Daily Encrypted Backup** and the timestamp in `%LOCALAPPDATA%\CivicConnectBackup\status.txt`. A stale file or nonzero result needs investigation.
+
+## Upgrade the schedule
+
+For an existing installation, run `powershell.exe -NoProfile -File scripts/install-backup.ps1 -UpdateSchedule` from the checkout when the task is idle. This replaces only the triggers for the expected local backup action. Keep the same Windows login and encrypted keys. The first successful run creates the UTC day's archive. Later runs authenticate the existing copy without overwriting it. In India the 03:30 check still belongs to the preceding UTC date. A whole day offline leaves a gap that a later export cannot fill.
 
 ## Read-only health check
 
