@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { webkit } from 'playwright-core';
 import sharp from 'sharp';
+import { z } from 'zod';
 
 // Only the loopback fixture may receive the synthetic account and image.
 export async function runMobileChecks(base: string) {
@@ -82,6 +83,62 @@ export async function runMobileChecks(base: string) {
       .tap();
     await page.locator('#issue-photos').waitFor();
     await thumbnail.waitFor({ state: 'hidden' });
+    await next.tap();
+    // Use synthetic GPS coordinates and the disposable API only.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition(resolve: (position: object) => void) {
+            resolve({ coords: { latitude: 30.7333, longitude: 76.7794, accuracy: 15 } });
+          },
+        },
+      });
+    });
+    await page.getByRole('button', { name: 'Use my current GPS' }).tap();
+    await page.waitForFunction(
+      () => document.querySelector<HTMLInputElement>('#issue-lat')?.value === '30.733300',
+    );
+    assert.equal(await page.locator('#issue-lng').inputValue(), '76.779400');
+    await next.tap();
+    await page
+      .locator('#issue-description')
+      .fill('Synthetic damaged footpath near the park entrance.');
+    const endpoint = base + '/api/v1/issues';
+    let submissions = 0;
+    page.on('request', (req) => {
+      if (req.url() === endpoint && req.method() === 'POST') submissions++;
+    });
+    await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await page.getByRole('button', { name: 'Submit Civic Report' }).tap();
+    const queue = page.getByText(/Offline Reports Ready to Sync/);
+    await queue.waitFor();
+    assert.equal(submissions, 0);
+    await context.setOffline(false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await queue.waitFor();
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url() === endpoint && r.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Submit Queued Reports' }).tap(),
+    ]);
+    assert.equal(response.status(), 201);
+    z.object({
+      coordinates: z.tuple([z.literal(76.7794), z.literal(30.7333)]),
+      locationSource: z.literal('GPS'),
+      locationAccuracyM: z.literal(15),
+    }).parse(response.request().postDataJSON());
+    await queue.waitFor({ state: 'hidden' });
+    await page
+      .getByRole('link', { name: /^CC-\d{4}-\d+$/ })
+      .first()
+      .tap();
+    await page.getByText(draft, { exact: true }).first().waitFor();
+    await page.goto(base + '/report', { waitUntil: 'domcontentloaded' });
+    await page.locator('#issue-photos').waitFor();
+    assert.equal(await queue.count(), 0);
+    assert.equal(submissions, 1);
+    console.log('WebKit GPS approval, offline queue persistence and single submission passed.');
     await page.getByRole('button', { name: 'Switch to dark mode' }).tap();
     await page.getByRole('button', { name: 'Switch language to Hindi' }).tap();
     await page.locator('html.dark[lang="hi"]').waitFor();
