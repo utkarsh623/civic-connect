@@ -91,19 +91,19 @@ async function runDaily({ client, db, key }, now = new Date()) {
     }
     // Only rotate this job's exact names after a verified copy exists today.
     stage = 'list';
-    const names = [];
+    const sizes = new Map();
     let token;
     do {
       const page = await send(
         new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }),
       );
       for (const item of page.Contents || [])
-        if (item.Key?.startsWith(prefix)) names.push(item.Key.slice(prefix.length));
+        if (item.Key?.startsWith(prefix)) sizes.set(item.Key.slice(prefix.length), item.Size);
       token = page.NextContinuationToken;
     } while (token);
     stage = 'retention';
     let removed = 0;
-    for (const old of expired(names, date)) {
+    for (const old of expired([...sizes.keys()], date)) {
       const day = old.slice(6, 16);
       const parsed = new Date(day);
       if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) continue;
@@ -113,7 +113,19 @@ async function runDaily({ client, db, key }, now = new Date()) {
       await send(new DeleteObjectCommand(object));
       removed++;
     }
-    return { date, created, expired: removed };
+    // Report only the expected seven dates, never unrelated object keys or contents.
+    const inventory = {};
+    for (let offset = 6; offset >= 0; offset--) {
+      const day = new Date(Date.parse(date) - offset * 86400000).toISOString().slice(0, 10);
+      const filename = 'atlas-' + day + '.ccbak';
+      const size = sizes.get(filename);
+      inventory[day] = !sizes.has(filename)
+        ? 'missing'
+        : Number.isSafeInteger(size) && size > 36 && size <= maxBytes
+          ? size
+          : 'invalid';
+    }
+    return { date, created, expired: removed, inventory };
   } catch (error) {
     if (error instanceof Error) failureStages.set(error, stage);
     throw error;
@@ -133,7 +145,9 @@ function schedule(run, log, clock = () => new Date()) {
     try {
       const result = await run(now);
       done = result.date;
-      log('Cloud backup verified', result);
+      const { inventory, ...summary } = result;
+      log('Cloud backup verified', summary);
+      if (inventory) log('Cloud backup inventory bytes', JSON.stringify(inventory));
     } catch (error) {
       log('Cloud backup failed', { date: today, stage: failureStages.get(error) ?? 'local' });
     } finally {

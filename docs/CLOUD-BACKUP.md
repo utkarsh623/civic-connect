@@ -30,4 +30,6 @@ The test validates the archive and restores into a temporary authenticated loopb
 
 ## Daily check
 
+The separate `Cloud backup inventory bytes` log uses the existing paginated R2 listing. It checks the exact archive name for each of the last seven UTC dates, including the current date. A number is the listed size in bytes. Investigate `missing` or `invalid` entries before relying on the full week. An invalid size is absent, at most 36 bytes, or above the configured archive limit. Only the current day's archive is authenticated during this run. Older entries require a separate recovery test to establish readability.
+
 Look for Cloud backup verified with the UTC date in Render application logs. A created value of false means a previous copy passed verification. On failure, inspect the reported stage. Check database connectivity for export, object storage for upload and readback, and existing storage access for list or retention. Never expand permissions automatically. If no successful entry exists after a full day, keep the Windows copy and investigate. Readback verifies the encrypted bytes. It does not test a database restore.

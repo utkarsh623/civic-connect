@@ -50,14 +50,16 @@ test('opt-in configuration rejects non-R2 storage and invalid keys', (t) => {
 });
 test('scheduler retries failures, avoids overlap and repeats next UTC day', async () => {
   let count = 0;
+  const logs = [];
   let now = new Date('2026-12-24T23:59Z');
   const task = schedule(
     async (date) => {
       count++;
       if (count === 1) throw new Error('test');
-      return { date: date.toISOString().slice(0, 10) };
+      const day = date.toISOString().slice(0, 10);
+      return { date: day, inventory: { [day]: 500 } };
     },
-    () => {},
+    (...args) => logs.push(args),
     () => now,
   );
   try {
@@ -69,6 +71,10 @@ test('scheduler retries failures, avoids overlap and repeats next UTC day', asyn
     now = new Date('2026-12-25T00:01Z');
     await task.tick();
     assert.equal(count, 3);
+    assert.deepEqual(logs.slice(-2), [
+      ['Cloud backup verified', { date: '2026-12-25' }],
+      ['Cloud backup inventory bytes', '{"2026-12-25":500}'],
+    ]);
   } finally {
     task.stop();
   }
@@ -122,7 +128,7 @@ test('offline R2 stand-in verifies encrypted readback, retention and isolated re
           const start = Number(ContinuationToken ?? 0);
           const end = start + 3;
           return {
-            Contents: keys.slice(start, end).map((Key) => ({ Key })),
+            Contents: keys.slice(start, end).map((Key) => ({ Key, Size: files.get(Key).length })),
             NextContinuationToken: end < keys.length ? String(end) : undefined,
           };
         }
@@ -152,6 +158,10 @@ test('offline R2 stand-in verifies encrypted readback, retention and isolated re
     assert.equal(writes, 1);
     const next = await runDaily(config, new Date('2026-12-25T23:00Z'));
     assert.equal(next.created, false);
+    assert.equal(next.inventory['2026-12-19'], 'invalid');
+    assert.equal(next.inventory['2026-12-20'], 'missing');
+    assert.equal(next.inventory['2026-12-25'], files.get(name).length);
+    assert.equal(Object.keys(next.inventory).length, 7);
     files.delete(name);
     assert.equal((await runDaily(config, day)).created, true);
     assert.equal(writes, 2);
@@ -162,9 +172,21 @@ test('offline R2 stand-in verifies encrypted readback, retention and isolated re
       const date = now.toISOString().slice(0, 10);
       if (offset === 7) permittedDeletes.add(name);
       const result = await runDaily(config, now);
-      assert.deepEqual(result, { date, created: true, expired: offset === 7 ? 1 : 0 });
+      const { inventory, ...summary } = result;
+      assert.deepEqual(summary, { date, created: true, expired: offset === 7 ? 1 : 0 });
       week.push(prefix + 'atlas-' + date + '.ccbak');
       if (week.length > 7) week.shift();
+      if (week.length === 7) {
+        assert.deepEqual(
+          inventory,
+          Object.fromEntries(
+            week.map((key) => [
+              key.slice(prefix.length + 6, prefix.length + 16),
+              files.get(key).length,
+            ]),
+          ),
+        );
+      }
       assert.deepEqual([...files.keys()].sort(), [...keep, ...week].sort());
     }
     assert.equal(permittedDeletes.size, 0);
