@@ -8,7 +8,7 @@ const { decrypt, expired, root } = require('./atlas-backup.cjs');
 const prefix = 'backups/civicconnect/mongo-v1/';
 const max = 32 * 1024 * 1024;
 
-async function sync(client, key, dir, now = new Date()) {
+async function sync(client, key, dir, now = new Date(), probeReader = false) {
   assert.equal(key.length, 32);
   await fs.mkdir(dir, { recursive: true });
   const files = [];
@@ -17,12 +17,17 @@ async function sync(client, key, dir, now = new Date()) {
     const day = new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10);
     const name = 'atlas-' + day + '.ccbak';
     const file = path.join(dir, name);
+    let cached = false;
     try {
       const stat = await fs.lstat(file);
       assert(stat.isFile() && stat.size > 36 && stat.size <= max);
       await decrypt(file, key);
+      cached = true;
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
+    }
+    // Setup must prove the proposed reader works even with a full local cache.
+    if (!cached || (probeReader && i === 0)) {
       let response;
       try {
         response = await client.send(
@@ -46,7 +51,11 @@ async function sync(client, key, dir, now = new Date()) {
       try {
         await decrypt(temp, key);
         // Publish without overwriting another run's verified archive.
-        await fs.link(temp, file);
+        if (cached) {
+          assert((await fs.readFile(file)).equals(bytes), 'Local and remote copies differ');
+        } else {
+          await fs.link(temp, file);
+        }
       } finally {
         await fs.unlink(temp);
       }
@@ -70,7 +79,7 @@ async function main() {
   assert(root);
   let data = '';
   for await (const chunk of process.stdin) data += chunk;
-  const { endpoint, accessKeyId, secretAccessKey, secret } = JSON.parse(data);
+  const { endpoint, accessKeyId, secretAccessKey, secret, probeReader } = JSON.parse(data);
   assert(/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com\/?$/.test(endpoint));
   assert(accessKeyId && secretAccessKey && secret);
   const client = new S3Client({
@@ -80,7 +89,13 @@ async function main() {
     credentials: { accessKeyId, secretAccessKey },
   });
   try {
-    const result = await sync(client, Buffer.from(secret, 'base64'), path.join(root, 'r2'));
+    const result = await sync(
+      client,
+      Buffer.from(secret, 'base64'),
+      path.join(root, 'r2'),
+      new Date(),
+      probeReader === true,
+    );
     console.log(JSON.stringify(result));
     if (result.gaps.length) process.exitCode = 2;
   } finally {

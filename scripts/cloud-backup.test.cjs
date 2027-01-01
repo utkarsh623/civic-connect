@@ -220,6 +220,20 @@ test('offline R2 stand-in verifies encrypted readback, retention and isolated re
       assert.equal(result.files.length, 7);
       await assert.rejects(fs.access(old), { code: 'ENOENT' });
       assert.deepEqual(await sync({}, key, dir, now), result);
+      const denied = {
+        send: async () => {
+          throw new Error('AccessDenied');
+        },
+      };
+      await assert.rejects(sync(denied, key, dir, now, true), /AccessDenied/);
+      corrupt = true;
+      await assert.rejects(sync(reader, key, dir, now, true));
+      corrupt = false;
+      files.set(latest, files.get(week[0]));
+      await assert.rejects(sync(reader, key, dir, now, true), /copies differ/);
+      files.set(latest, bytes);
+      assert.deepEqual(await sync(reader, key, dir, now, true), result);
+      assert.deepEqual(await fs.readFile(path.join(dir, result.files[0])), bytes);
       await verify(path.join(dir, result.files[0]), key, true);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });

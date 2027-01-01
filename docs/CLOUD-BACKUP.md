@@ -1,6 +1,6 @@
 # Daily encrypted backup on the Render pilot
 
-The Windows task remains independent. Test with `node --test scripts/cloud-backup.test.cjs` after installing the local MongoDB tools described in [Windows backup](WINDOWS-BACKUP.md). The tests use temporary authenticated databases and an in-memory object store. They do not need Atlas or Cloudflare credentials.
+The [Windows mirror](WINDOWS-BACKUP.md#optional-private-r2-mirror) downloads the same encrypted snapshots. It protects against loss of a cloud copy but cannot compensate for a missed export. Test with `node --test scripts/cloud-backup.test.cjs` after installing the local MongoDB tools described in [Windows backup](WINDOWS-BACKUP.md). The tests use temporary authenticated databases and an in-memory object store. They do not need Atlas or Cloudflare credentials.
 
 ## Activation and recovery key
 

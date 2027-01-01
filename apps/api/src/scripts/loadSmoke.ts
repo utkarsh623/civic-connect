@@ -28,7 +28,7 @@ async function main(): Promise<void> {
 
   const baseUrl = `http://127.0.0.1:${port}`;
   const paths = ['/api/v1/health', '/api/v1/issues?limit=20', '/api/v1/issues/map?zoom=5'];
-  const concurrency = 20;
+  const concurrency = process.argv.includes('--pilot') ? 10 : 20;
   const requestsPerWorker = 30;
   const latencies: number[] = [];
   let errors = 0;

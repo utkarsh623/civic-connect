@@ -36,7 +36,7 @@ if ($Configure) {
 } else { $config = (Read-LocalSecret $configPath) | ConvertFrom-Json }
 $secret = Read-LocalSecret (Join-Path $folder 'cloud-archive-key.dpapi')
 $OutputEncoding = New-Object Text.UTF8Encoding($false)
-$payload = @{endpoint=$config.endpoint;accessKeyId=$config.accessKeyId;secretAccessKey=$config.secretAccessKey;secret=$secret}
+$payload = @{endpoint=$config.endpoint;accessKeyId=$config.accessKeyId;secretAccessKey=$config.secretAccessKey;secret=$secret;probeReader=[bool]($Configure -or $Activate -or $RestoreTest)}
 $candidate = Join-Path $PSScriptRoot 'windows-mirror.cjs'
 $status = Join-Path $dir 'status.txt'
 if ($Activate) {

@@ -30,7 +30,7 @@ Community resolution checks store the issue ID, account ID, latest response and 
 
 ## 4. Retention & Security
 
-The 2026-12-r3 candidate explains that account deletion anonymises the profile and revokes sessions. Reports, photos and free text can remain public. Account deletion does not remove a person from an existing encrypted snapshot. Both jobs target seven UTC dates, with cleanup after successful verification. Missed runs and separately downloaded recovery copies can extend retention. Limit access to recovery files and review downloaded copies separately.
+The 2026-12-r3 candidate explains that account deletion anonymises the profile and revokes sessions. Reports, photos and free text can remain public. Account deletion does not remove a person from an existing encrypted snapshot. Render exports to private R2. Windows mirrors the encrypted files. Both target seven UTC dates, with cleanup after successful verification. Missing dates block local pruning. Missed runs, legacy direct exports and separately downloaded recovery copies can extend retention. The mirror does not rotate legacy copies. Review those separately with the owner before authorizing removal. Limit access to recovery files and review downloaded copies separately.
 
 Before using a backup to recover a live service, reconcile deletions, withdrawn votes, consent history and revoked sessions against changes since the export. Keep outbound delivery disabled during any rehearsal. Restoring an older database can otherwise revive previously removed data.
 

@@ -46,7 +46,7 @@ Use a disposable fixture and synthetic data. Run the following on both Android C
 
 ## Restore drill
 
-`npm run backup:check` creates a temporary BSON file from synthetic collections, verifies its SHA-256, starts a second empty MongoDB, rebuilds indexes from application models, and compares the restored records and index definitions byte for byte. The temporary archive is removed after the run. The drill checks 17 collections including empty collections and their indexes. It restores synthetic reports, comments, votes and history, then verifies that a restored citizen vote contributes to the Still open count. It does not back up Atlas, Redis or R2. The separate Windows backup job has passed an isolated restore of an encrypted Atlas export. It depends on a signed-in PC with network access and an allowed IP.
+`npm run backup:check` creates a temporary BSON file from synthetic collections, verifies its SHA-256, starts a second empty MongoDB, rebuilds indexes from application models, and compares the restored records and index definitions byte for byte. The temporary archive is removed after the run. The drill checks 17 collections including empty collections and their indexes. It restores synthetic reports, comments, votes and history, then verifies that a restored citizen vote contributes to the Still open count. It does not back up Atlas, Redis or R2. The [Windows mirror](WINDOWS-BACKUP.md#optional-private-r2-mirror) has restored an encrypted R2 archive into an isolated database. It needs a signed-in PC with network access to R2. Only the legacy direct export needs Atlas access from the PC.
 
 ## Demo health
 

@@ -1,6 +1,8 @@
-# Windows Atlas backup
+# Windows database backups
 
 ## Optional private R2 mirror
+
+The pilot uses this mode. The six daily triggers keep their original local times. The last result is in `%LOCALAPPDATA%\CivicConnectBackup\r2\status.txt`. Monitor the underlying cloud export separately.
 
 Use this mode when the PC's outbound IP changes. The [Render export](CLOUD-BACKUP.md) remains the only database source after switching. Windows downloads encrypted copies, so it no longer needs an Atlas IP entry. A Render outage or missed export affects both locations. A PC offline longer than the cloud retention window cannot recover expired days.
 
@@ -18,7 +20,7 @@ This job is independent of Render and Atlas snapshots. The signed-in Windows use
 
 ## Upgrade the schedule
 
-For an existing installation, run `powershell.exe -NoProfile -File scripts/install-backup.ps1 -UpdateSchedule` from the checkout when the task is idle. This replaces only the triggers for the expected local backup action. Keep the same Windows login and encrypted keys. The first successful run creates the UTC day's archive. Later runs authenticate the existing copy without overwriting it. In India the 03:30 check still belongs to the preceding UTC date. A whole day offline leaves a gap that a later export cannot fill.
+For an existing installation, run `powershell.exe -NoProfile -File scripts/install-backup.ps1 -UpdateSchedule` from the checkout when the task is idle. This replaces only the triggers for the expected direct or mirror action. Keep the same Windows login and encrypted keys. In India the 03:30 check still belongs to the preceding UTC date. The mirror can catch up on any dates still present in R2. A missed direct export cannot be recreated retroactively.
 
 ## Read-only health check
 

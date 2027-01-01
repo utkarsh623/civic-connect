@@ -35,11 +35,12 @@ docker compose up --build
 
 ## 4. Backup and restore
 
-The Windows task creates a local encrypted MongoDB archive and retains seven UTC dates. It requires a signed-in PC with network access and an allowed Atlas address. Daily recovery is a target, not a guarantee. No off-device copy, continuous Atlas backup or photo recovery is assumed.
+Render creates the encrypted MongoDB export in private R2. The Windows task mirrors seven UTC dates under `%LOCALAPPDATA%\CivicConnectBackup\r2` when the user is signed in and online. The mirror uses the cloud archive key and a read-only R2 credential. Only the legacy direct export needs a PC entry in Atlas. The two locations share one export source. Neither includes Redis or photo objects.
 
 1. Follow [Windows backup health checks](WINDOWS-BACKUP.md#read-only-health-check) to check the last result, next run and latest archive. Investigate missed runs before reporting success.
 2. From the checkout, run `powershell.exe -NoProfile -File scripts/run-backup.ps1 -RestoreTest` to test the actual encrypted archive against a temporary loopback database. Record the backup date, elapsed time, collection, document and index counts. Never point the drill at a shared database.
 3. Run `npm run backup:check` separately for synthetic parity testing. This does not prove the current archive is recoverable. Obtain approval before any production restore, role change or off-device transfer.
+4. If the local week looks healthy but cloud access is uncertain, run `powershell.exe -NoProfile -File scripts/windows-mirror.ps1 -RestoreTest` from the checkout. This authenticates today's UTC object directly in R2 even on a cache hit, checks the local week and restores the latest local copy. A normal scheduled cache hit alone cannot prove that the reader is still valid. For missing dates inspect Render export logs before changing credentials. Preserve the last verified copies.
 
 ## 5. Signing key rotation
 

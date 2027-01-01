@@ -13,8 +13,9 @@ $existing = Get-ScheduledTask -TaskName $task -TaskPath '\' -ErrorAction Silentl
 if ($UpdateSchedule) {
     if (!$existing -or $existing.State -ne 'Ready') { throw 'Expected an existing idle, enabled backup task.' }
     $actions = @($existing.Actions)
+    $mirrorArguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + (Join-Path $folder 'windows-mirror.ps1') + '"'
     if ($actions.Count -ne 1 -or $actions[0].Execute -ne $exe -or
-        $actions[0].Arguments -ne $arguments -or $actions[0].WorkingDirectory -ne $folder) {
+        $actions[0].Arguments -notin @($arguments, $mirrorArguments) -or $actions[0].WorkingDirectory -ne $folder) {
         throw 'Unexpected backup action. Schedule not changed.'
     }
     Set-ScheduledTask -TaskName $task -TaskPath '\' -Trigger $triggers | Out-Null
