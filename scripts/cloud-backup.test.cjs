@@ -7,6 +7,7 @@ const { randomBytes } = require('node:crypto');
 const atlas = require('./atlas-backup.cjs');
 const { isPilot, configure, runDaily, schedule, prefix } = require('./cloud-backup.cjs');
 const { isolated, verify } = require('./atlas-restore.cjs');
+const { sync } = require('./windows-mirror.cjs');
 
 test('backup runs only on the intended Render hostname and main branch', () => {
   const env = {
@@ -193,9 +194,33 @@ test('offline R2 stand-in verifies encrypted readback, retention and isolated re
     assert.equal(writes, 9);
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cc-test-'));
     try {
-      const file = path.join(dir, 'test.ccbak');
-      await fs.writeFile(file, files.get(week.at(-1)));
-      await verify(file, key, true);
+      const now = new Date('2027-01-01T10:00Z');
+      const reader = {
+        send(cmd) {
+          assert.equal(cmd.constructor.name, 'GetObjectCommand');
+          assert(week.includes(cmd.input.Key));
+          return client.send(cmd);
+        },
+      };
+      corrupt = true;
+      await assert.rejects(sync(reader, key, dir, now));
+      corrupt = false;
+      await assert.rejects(sync(reader, randomBytes(32), dir, now));
+      assert.deepEqual(await fs.readdir(dir), []);
+      const old = path.join(dir, 'atlas-2026-12-25.ccbak');
+      await fs.writeFile(old, files.get(week[0]));
+      const latest = week.at(-1);
+      const bytes = files.get(latest);
+      files.delete(latest);
+      assert.deepEqual((await sync(reader, key, dir, now)).gaps, ['2027-01-01']);
+      await fs.access(old);
+      files.set(latest, bytes);
+      const result = await sync(reader, key, dir, now);
+      assert.deepEqual(result.gaps, []);
+      assert.equal(result.files.length, 7);
+      await assert.rejects(fs.access(old), { code: 'ENOENT' });
+      assert.deepEqual(await sync({}, key, dir, now), result);
+      await verify(path.join(dir, result.files[0]), key, true);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
     }

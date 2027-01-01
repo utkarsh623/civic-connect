@@ -25,6 +25,21 @@ if ($SelfTest) {
     return
 }
 $folder = Join-Path $env:LOCALAPPDATA 'CivicConnectBackup'
+if ($RestoreTest) {
+    $task = Get-ScheduledTask -TaskName 'CivicConnect Daily Encrypted Backup' -TaskPath '\' -ErrorAction SilentlyContinue
+    if ($task.Actions.Arguments -like '*\windows-mirror.ps1"') {
+        $latest = Get-ChildItem -LiteralPath (Join-Path $folder 'r2') -File |
+            Where-Object { $_.Name -match '^atlas-\d{4}-\d{2}-\d{2}\.ccbak$' } |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if (!$latest) { throw 'Missing mirrored archive.' }
+        $protected = ConvertTo-SecureString ([IO.File]::ReadAllText((Join-Path $folder 'cloud-archive-key.dpapi')))
+        try {
+            (New-Object System.Net.NetworkCredential('', $protected)).Password |
+                & node (Join-Path $PSScriptRoot 'atlas-restore.cjs') cloud $latest.FullName
+            exit $LASTEXITCODE
+        } finally { $protected.Dispose() }
+    }
+}
 $keyFile = Join-Path $folder 'archive-key.dpapi'
 function Read-ProtectedValue([string]$file) {
     $secure = ConvertTo-SecureString ([IO.File]::ReadAllText($file))

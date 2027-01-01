@@ -1,5 +1,19 @@
 # Windows Atlas backup
 
+## Optional private R2 mirror
+
+Use this mode when the PC's outbound IP changes. The [Render export](CLOUD-BACKUP.md) remains the only database source after switching. Windows downloads encrypted copies, so it no longer needs an Atlas IP entry. A Render outage or missed export affects both locations. A PC offline longer than the cloud retention window cannot recover expired days.
+
+1. Confirm the cloud week and the independent recovery key. The existing Windows user needs the matching base64 key protected in `%LOCALAPPDATA%\CivicConnectBackup\cloud-archive-key.dpapi`, the installed Database Tools, Node 24, repo dependencies and a cached MongoDB test binary. Keep the original Atlas key for old archives.
+2. With owner approval, use a separate [Object Read Only credential](https://developers.cloudflare.com/r2/api/tokens/) scoped to `civicconnect-media`. It can read photos too. The mirror requests only the seven dated backup keys. Never copy Render's write credential.
+3. In Windows PowerShell from the checkout run `.\scripts\windows-mirror.ps1 -Configure`. Provide the account HTTPS endpoint and use the masked prompts for the access key ID and secret. This checks seven UTC days and restores the latest into disposable local MongoDB before saving the reader under current-user DPAPI. The original task is untouched.
+4. After approval to switch, run `.\scripts\windows-mirror.ps1 -Activate`. This builds a standalone worker and repeats verification before replacing the existing task action. The schedule and principal stay unchanged. Start the task, wait for completion, run `.\scripts\check-backup.ps1 -RequireFullWeek` and `.\scripts\run-backup.ps1 -RestoreTest`. The latter reads the newest local mirror without R2 access.
+5. The separate `r2` folder holds ciphertext. Missing days fail the check and block pruning until the complete rolling week is verified. Allow the next scheduled retry if Render has not yet exported today. Investigate recurring failures. Never rename old copies to fill missing dates. Existing direct Atlas archives stay outside this rotation.
+
+To roll back, restore the original task action from [the installer](../scripts/install-backup.ps1) pointing to the installed `run-backup.ps1`. Direct Atlas connectivity must be available again. Revoke the separate reader only with approval.
+
+## Direct Atlas mode
+
 This job is independent of Render and Atlas snapshots. The signed-in Windows user needs Node 24, network access to the existing cluster and a working Atlas connection. Keep the PC online. Windows Task Scheduler checks at 03:30, 08:00, 12:00, 16:00, 20:00 and 23:30 local time, catches up missed starts when available and retries failures three times at 30-minute intervals. It does not send mail. Check the **Last Run Result** of **CivicConnect Daily Encrypted Backup** and the timestamp in `%LOCALAPPDATA%\CivicConnectBackup\status.txt`. A stale file or nonzero result needs investigation.
 
 ## Upgrade the schedule

@@ -15,7 +15,7 @@ function Get-BackupGaps($Archives, [DateTime]$LastDay) {
 
 function Test-BackupHealth($State, $Result, $Next, $Status, $Archive, $Now) {
     if ($State -ne 'Ready') { throw 'Backup task is not ready. If running, check again after completion.' }
-    if ($Status -match '^\S+ FAILED (connectivity|authentication|tool|local)$') {
+    if ($Status -match '^\S+ FAILED (connectivity|authentication|tool|local|incomplete)$') {
         throw "Backup failed ($($Matches[1])). See docs/WINDOWS-BACKUP.md."
     }
     if ($Result -ne 0) { throw 'Last scheduled backup did not succeed.' }
@@ -73,6 +73,10 @@ if ($SelfTest) {
 $task = Get-ScheduledTask -TaskName 'CivicConnect Daily Encrypted Backup' -TaskPath '\'
 $info = $task | Get-ScheduledTaskInfo
 $folder = Join-Path $env:LOCALAPPDATA 'CivicConnectBackup'
+if ($task.Actions.Arguments -like '*\windows-mirror.ps1"') {
+    $folder = Join-Path $folder 'r2'
+    Write-Output 'Checking R2 mirror.'
+}
 $status = [IO.File]::ReadAllText((Join-Path $folder 'status.txt')).Trim()
 $archives = @(Get-ChildItem -LiteralPath $folder -File |
     Where-Object { $_.Name -match '^atlas-\d{4}-\d{2}-\d{2}\.ccbak$' } |
