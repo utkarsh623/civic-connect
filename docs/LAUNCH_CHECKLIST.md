@@ -10,7 +10,7 @@
 | Accounts        | Login, email verification, account sessions and role-based dashboards                                    | Captured verification and cross-tab state passed with test keys. Production challenges remain separate                 |
 | Administration  | National metrics, moderation and authority management are implemented                                    | Chandigarh routing uses a [local test boundary](CHANDIGARH_PILOT.md). There is no confirmed official pilot partnership |
 | Hosting         | Render serves the app with MongoDB, Redis and private R2 storage. A cloud archive restored successfully. | Check daily coverage and independent recovery key access. Hosted rollback and external alerts are deferred.            |
-| Public launch   | Independent platform disclosure and public policy pages are available                                    | Finish policy review, support arrangements, provider capacity review and secret rotation checks                        |
+| Public launch   | Independent platform disclosure and public policy pages are available                                    | Finish policy review, support arrangements, physical device checks and secret rotation checks                          |
 
 ### Email verification checks
 
@@ -28,6 +28,8 @@ See [isolated staging, restore and monitoring](STAGING.md) for commands, evidenc
 - [x] The Render pilot has a dedicated Managed Turnstile widget restricted to the pilot hostname, with pre-clearance disabled. The frontend uses `VITE_TURNSTILE_SITE_KEY` at build time. Only the API uses `CAPTCHA_SECRET_KEY` and `CAPTCHA_PROVIDER=turnstile`. Rebuild the web app when changing the site key. Keep `APP_ORIGIN` aligned with the exact widget hostname.
 - [x] Exercise registration, memory-only verification, simulated single-use challenges, report creation and retrieval against temporary MongoDB.
 - [x] Rehearse registration, reporting and offline sync in Chrome using public Turnstile test keys, isolated data and in-memory verification. Desktop and mobile viewport checks passed.
+
+On January 2 IST the Windows task ran at 03:30 without a manual trigger and returned zero. The [merged backup revision](https://github.com/utkarsh623/civic-connect/commit/4c81ab39dddd9889bc40514964c11c5cad5258a0) passed [CI](https://github.com/utkarsh623/civic-connect/actions/runs/53206039533) and [CodeQL](https://github.com/utkarsh623/civic-connect/actions/runs/53206039505). The [deployment workflow](https://github.com/utkarsh623/civic-connect/actions/runs/53206348252) built the images, skipped the unconfigured staging hook and did not promote production. The existing demo reported revision `94e8b23`. These checks do not constitute launch approval.
 
 ### Verify a release
 
@@ -64,7 +66,7 @@ If verification times out, compare the Render deployment commit with the intende
 - [x] **Privacy notice candidate 2026-12-r3** — English and Hindi drafts cover vote history, account deletion, retained public content and encrypted backups. Review any explicit PRIVACY_VERSION override before deployment. No existing consent records are rewritten.
 - [x] **Pilot capacity review** — The [resource review](#pilot-capacity-review) records limits, sample measurements and the assumptions for a small pilot.
 - [x] **Ten-user pilot rehearsal** — See [pilot capacity review](#pilot-capacity-review) for the local test and storage assumptions.
-- [ ] **Provider headroom** — Confirm shared Render hours, Atlas storage and operations, R2 usage and email quota before opening access. Avoid load tests on the live demo.
+- [x] **Provider usage snapshot** — On January 2, 2027 IST, the Render workspace, Atlas cluster, R2 account and Brevo dashboard showed capacity remaining for a small pilot. The monthly window had only just begun. Recheck shared usage before expansion. No load tests were run on the demo.
 
 ## Pilot capacity review
 
